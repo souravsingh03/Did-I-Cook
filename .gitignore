@@ -26,3 +26,35 @@ out/
 # OS
 .DS_Store
 Thumbs.db
+
+# Environment variables and API keys
+.env
+.env.*
+!.env.example
+
+# Node.js and Next.js
+node_modules/
+.next/
+out/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pkl
+
+# Java and Maven
+target/
+*.class
+
+# IDE files
+.idea/
+*.iml
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Log files
+*.log

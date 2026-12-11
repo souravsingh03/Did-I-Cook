@@ -18,7 +18,7 @@ export function useSpeechRecognition(): UseSpeechRecognitionResult {
   const [interimTranscript, setInterimTranscript] = useState("");
   const [isListening, setIsListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
+
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const isListeningRef = useRef(false);
 
@@ -65,12 +65,17 @@ export function useSpeechRecognition(): UseSpeechRecognitionResult {
       }
     };
 
-    recognition.onerror = (event: Event & { error?: string }) => {
-      console.error("Speech recognition error:", event);
-      if (event.error === "not-allowed") {
-        setError("Microphone permission denied.");
-      }
-    };
+   recognition.onerror = (
+       event: Event & { error?: string; message?: string }
+   ) => {
+       console.warn("Speech recognition error:", event.error);
+       console.warn("Error message:", event.message);
+
+       if (event.error === "not-allowed") {
+           setError("Microphone permission denied.");
+       }
+   };
+//modified for error handlin
 
     recognitionRef.current = recognition;
 
@@ -261,9 +266,9 @@ export function useTimer(debate: Debate | null, phaseDurations: number[]) {
     }
 
     const duration = phaseDurations[debate.currentPhase];
-    
+
     if (duration === undefined) return;
-  
+
     const startTime = new Date(debate.phaseStartTime).getTime();
     const updateTimer = () => {
       const now = Date.now();
@@ -274,7 +279,7 @@ export function useTimer(debate: Debate | null, phaseDurations: number[]) {
 
     updateTimer();
     const interval = setInterval(updateTimer, 100);
-    
+
     return () => clearInterval(interval);
   }, [debate?.phaseStartTime, debate?.currentPhase, debate?.status, phaseDurations]);
 
@@ -285,7 +290,7 @@ export function useWebRTC(debateId: string, visitorId: string, localStream: Medi
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
-  
+
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   const stompClientRef = useRef<any>(null);
   const hasCreatedOfferRef = useRef(false);
@@ -353,7 +358,7 @@ export function useWebRTC(debateId: string, visitorId: string, localStream: Medi
           console.log("Connection state:", peerConnection.connectionState);
           if (peerConnection.connectionState === "connected") {
             setIsConnected(true);
-          } else if (peerConnection.connectionState === "disconnected" || 
+          } else if (peerConnection.connectionState === "disconnected" ||
                      peerConnection.connectionState === "failed") {
             setIsConnected(false);
           }
@@ -361,21 +366,18 @@ export function useWebRTC(debateId: string, visitorId: string, localStream: Medi
         client.onConnect = () => {
           console.log("WebSocket connected");
           stompClientRef.current = client;
-          client.publish({
-            destination: "/app/join",
-            body: JSON.stringify({ debateId: debateId, visitorId }),
-          });
+
           client.subscribe(`/topic/room/${debateId}/user-joined`, (message) => {
             const data = JSON.parse(message.body);
             console.log("User joined:", data);
-  
+
             if (data.userId === visitorId && data.existingUsers > 0 && !hasCreatedOfferRef.current && isMounted) {
               hasCreatedOfferRef.current = true;
               offerTimeoutRef.current = setTimeout(() => {
                 if (isMounted && peerConnection.signalingState !== 'closed') {
                   createOffer(peerConnection, client, debateId, visitorId);
                 }
-              }, 500); 
+              }, 500);
             }
           });
 
@@ -414,6 +416,12 @@ export function useWebRTC(debateId: string, visitorId: string, localStream: Medi
               setRemoteStream(null);
               setIsConnected(false);
             }
+          });
+
+          // Send the join event only after all subscriptions are registered.
+          client.publish({
+            destination: "/app/join",
+            body: JSON.stringify({ debateId: debateId, visitorId }),
           });
         };
 
@@ -467,7 +475,7 @@ async function createOffer(
   try {
     const offer = await peerConnection.createOffer();
     await peerConnection.setLocalDescription(offer);
-    
+
     client.publish({
       destination: "/app/offer",
       body: JSON.stringify({
@@ -494,7 +502,7 @@ async function handleOffer(
     await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
     const answer = await peerConnection.createAnswer();
     await peerConnection.setLocalDescription(answer);
-    
+
     client.publish({
       destination: "/app/answer",
       body: JSON.stringify({
